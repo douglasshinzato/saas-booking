@@ -102,6 +102,7 @@ export default function ServicesPage() {
       const { data: servicesData, error: servicesError } = await supabase
         .from("services")
         .select("*")
+        .eq("establishment_id", profile.establishment_id)
         .order("name");
 
       if (servicesError) throw servicesError;

@@ -51,14 +51,14 @@ export function formatPhone(phone: string): string {
 }
 
 /**
- * Valida se o telefone brasileiro está completo
+ * Valida se o celular brasileiro está completo.
+ * O banco só aceita 11 dígitos (DDD + 9 dígitos), sem formatação.
  * @example isValidPhone("67999999999") => true
  * @example isValidPhone("679999") => false
  */
 export function isValidPhone(phone: string): boolean {
   const cleaned = cleanPhone(phone)
-  // Aceita telefone fixo (10 dígitos) ou celular (11 dígitos)
-  return cleaned.length === 10 || cleaned.length === 11
+  return cleaned.length === 11
 }
 
 /**

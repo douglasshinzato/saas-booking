@@ -2,6 +2,7 @@
 
 import { Clock, User, Check, X, Phone, Scissors } from "lucide-react"
 import { createBrowserSupabaseClient } from "@/lib/supabase/client"
+import { formatPhone } from "@/lib/phone-utils"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 import { format, parseISO } from "date-fns"
@@ -115,7 +116,7 @@ export function AppointmentCard({
           {appointment.customer_phone && (
             <div className="flex items-center gap-1">
               <Phone className="h-3 w-3" />
-              <span>{appointment.customer_phone}</span>
+              <span>{formatPhone(appointment.customer_phone)}</span>
             </div>
           )}
           {showStaff && (

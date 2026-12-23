@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { Plus, Edit2, Trash2, Search, Loader2, Users, Mail, Phone as PhoneIcon } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { cleanPhone, formatPhone, isValidPhone } from "@/lib/phone-utils";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -125,6 +126,8 @@ export default function ClientesPage() {
     }
     if (!formData.phone.trim()) {
       newErrors.phone = "O telefone é obrigatório";
+    } else if (!isValidPhone(formData.phone)) {
+      newErrors.phone = "Informe um celular com DDD (11 dígitos)";
     }
 
     setErrors(newErrors);
@@ -144,7 +147,7 @@ export default function ClientesPage() {
           .from("customers")
           .update({
             name: formData.name,
-            phone: formData.phone,
+            phone: cleanPhone(formData.phone),
             email: formData.email || null,
           })
           .eq("id", editingCustomer.id);
@@ -157,7 +160,7 @@ export default function ClientesPage() {
           .from("customers")
           .insert({
             name: formData.name,
-            phone: formData.phone,
+            phone: cleanPhone(formData.phone),
             email: formData.email || null,
             establishment_id: establishmentId,
           });
@@ -206,7 +209,7 @@ export default function ClientesPage() {
     setEditingCustomer(customer);
     setFormData({
       name: customer.name,
-      phone: customer.phone,
+      phone: formatPhone(customer.phone),
       email: customer.email || "",
     });
     setErrors({ name: "", phone: "" });
@@ -228,22 +231,6 @@ export default function ClientesPage() {
     setIsDialogOpen(false);
     setErrors({ name: "", phone: "" });
     setTimeout(() => setEditingCustomer(null), 300);
-  };
-
-  const formatPhone = (value: string) => {
-    // Remove tudo que não é número
-    const numbers = value.replace(/\D/g, '');
-
-    // Aplica a máscara conforme o tamanho
-    if (numbers.length <= 2) {
-      return numbers;
-    } else if (numbers.length <= 7) {
-      return `(${numbers.slice(0, 2)}) ${numbers.slice(2)}`;
-    } else if (numbers.length <= 11) {
-      return `(${numbers.slice(0, 2)}) ${numbers.slice(2, 7)}-${numbers.slice(7)}`;
-    } else {
-      return `(${numbers.slice(0, 2)}) ${numbers.slice(2, 7)}-${numbers.slice(7, 11)}`;
-    }
   };
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -274,7 +261,7 @@ export default function ClientesPage() {
 
   const filteredCustomers = customers.filter((customer) =>
     customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    customer.phone.includes(searchQuery) ||
+    (cleanPhone(searchQuery) !== "" && customer.phone.includes(cleanPhone(searchQuery))) ||
     (customer.email?.toLowerCase() || "").includes(searchQuery.toLowerCase())
   );
 
@@ -354,7 +341,7 @@ export default function ClientesPage() {
                         <TableCell>
                           <div className="flex items-center gap-2">
                             <PhoneIcon className="h-4 w-4 text-muted-foreground" />
-                            {customer.phone}
+                            {formatPhone(customer.phone)}
                           </div>
                         </TableCell>
                         <TableCell>
@@ -414,7 +401,7 @@ export default function ClientesPage() {
                         <div className="space-y-1">
                           <div className="flex items-center gap-2 text-sm text-muted-foreground">
                             <PhoneIcon className="h-3.5 w-3.5 shrink-0" />
-                            <span>{customer.phone}</span>
+                            <span>{formatPhone(customer.phone)}</span>
                           </div>
 
                           {customer.email && (

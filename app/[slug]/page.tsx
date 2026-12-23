@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react"
 import { useParams } from "next/navigation"
 import { createBrowserSupabaseClient } from "@/lib/supabase/client"
+import { cleanPhone, formatPhone, isValidPhone } from "@/lib/phone-utils"
 import { toast } from "sonner"
 import { format, parseISO, getDay, addMinutes } from "date-fns"
 import { ptBR } from "date-fns/locale"
@@ -264,6 +265,10 @@ export default function PublicBookingPage() {
       return toast.error("Preencha seu nome e telefone")
     }
 
+    if (!isValidPhone(clientInfo.phone)) {
+      return toast.error("Informe um celular com DDD (11 dígitos)")
+    }
+
     setSubmitting(true)
 
     try {
@@ -272,7 +277,7 @@ export default function PublicBookingPage() {
         .from("customers")
         .select("id")
         .eq("establishment_id", establishment.id)
-        .eq("phone", clientInfo.phone)
+        .eq("phone", cleanPhone(clientInfo.phone))
         .single()
 
       let customerId = existingCustomer?.id
@@ -283,7 +288,7 @@ export default function PublicBookingPage() {
           .insert({
             establishment_id: establishment.id,
             name: clientInfo.name,
-            phone: clientInfo.phone,
+            phone: cleanPhone(clientInfo.phone),
             email: clientInfo.email || null
           })
           .select("id")
@@ -446,7 +451,7 @@ export default function PublicBookingPage() {
             <Button variant="outline" size="sm" className="gap-2" asChild>
               <a href={`tel:${establishment.phone}`}>
                 <Phone className="h-4 w-4" />
-                <span className="hidden sm:inline">{establishment.phone}</span>
+                <span className="hidden sm:inline">{formatPhone(establishment.phone)}</span>
               </a>
             </Button>
           )}
@@ -805,7 +810,7 @@ export default function PublicBookingPage() {
                       id="phone"
                       type="tel"
                       value={clientInfo.phone}
-                      onChange={(e) => setClientInfo({ ...clientInfo, phone: e.target.value })}
+                      onChange={(e) => setClientInfo({ ...clientInfo, phone: formatPhone(e.target.value) })}
                       placeholder="(67) 99999-9999"
                       className="pl-9"
                     />
@@ -842,7 +847,7 @@ export default function PublicBookingPage() {
 
               <Button
                 onClick={() => setCurrentStep("confirm")}
-                disabled={!clientInfo.name || !clientInfo.phone}
+                disabled={!clientInfo.name || !isValidPhone(clientInfo.phone)}
                 className="w-full gap-2"
                 size="lg"
               >

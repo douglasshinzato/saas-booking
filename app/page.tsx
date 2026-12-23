@@ -29,7 +29,7 @@ export default function LandingPage() {
             <Link href="/login">
               <Button variant="outline" size="sm">Entrar</Button>
             </Link>
-            <Link href="/signup">
+            <Link href="/sign-up">
               <Button size="sm">
                 Começar Grátis
               </Button>
@@ -60,7 +60,7 @@ export default function LandingPage() {
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 mt-4">
-              <Link href="/signup">
+              <Link href="/sign-up">
                 <Button size="lg" className="gap-2">
                   Começar Gratuitamente
                   <ArrowRight className="h-4 w-4" />
@@ -457,7 +457,7 @@ export default function LandingPage() {
               Junte-se a centenas de profissionais que já simplificaram seus agendamentos
             </p>
             <div className="flex flex-col sm:flex-row gap-4">
-              <Link href="/signup">
+              <Link href="/sign-up">
                 <Button size="lg" className="gap-2">
                   Começar Agora Grátis
                   <ArrowRight className="h-4 w-4" />

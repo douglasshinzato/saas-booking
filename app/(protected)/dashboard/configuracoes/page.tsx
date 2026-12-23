@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { Loader2, Store, MapPin, Phone, Link2, Palette, Save } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { cleanPhone, formatPhone, isValidPhone } from "@/lib/phone-utils";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -67,7 +68,7 @@ export default function EstablishmentSettingsPage() {
       setFormData({
         name: establishmentData.name || "",
         slug: establishmentData.slug || "",
-        phone: establishmentData.phone || "",
+        phone: formatPhone(establishmentData.phone || ""),
         address: establishmentData.address || "",
         logo_url: establishmentData.logo_url || "",
         primary_color: establishmentData.primary_color || "#000000",
@@ -95,6 +96,10 @@ export default function EstablishmentSettingsPage() {
       return toast.error("O slug é obrigatório");
     }
 
+    if (formData.phone && !isValidPhone(formData.phone)) {
+      return toast.error("Informe um celular com DDD (11 dígitos)");
+    }
+
     setSaving(true);
     try {
       const { error } = await supabase
@@ -102,7 +107,7 @@ export default function EstablishmentSettingsPage() {
         .update({
           name: formData.name,
           slug: formData.slug,
-          phone: formData.phone || null,
+          phone: cleanPhone(formData.phone) || null,
           address: formData.address || null,
           logo_url: formData.logo_url || null,
           primary_color: formData.primary_color,
@@ -232,7 +237,7 @@ export default function EstablishmentSettingsPage() {
                   id="phone"
                   type="tel"
                   value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, phone: formatPhone(e.target.value) })}
                   placeholder="(67) 99999-9999"
                   className="pl-9"
                 />
