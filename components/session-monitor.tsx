@@ -15,7 +15,7 @@ export function SessionMonitor() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
-        toast.error("Sua sessão expirou. Faça login novamente.")
+        toast.info("Sua sessão foi encerrada.")
         router.push("/login")
       } else if (event === 'TOKEN_REFRESHED') {
         console.log("✅ Token renovado automaticamente")

@@ -15,6 +15,7 @@ import {
   Check
 } from "lucide-react"
 import { createBrowserSupabaseClient } from "@/lib/supabase/client"
+import { cleanPhone, formatPhone, isValidPhone } from "@/lib/phone-utils"
 import { AppointmentCard } from "@/components/appointment-card"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
@@ -336,6 +337,8 @@ export default function AgendamentosPage() {
       return toast.error("Preencha todos os campos obrigatórios")
     }
 
+    if (!newApt.clientId && !isValidPhone(newApt.clientPhone)) return toast.error("Informe um celular com DDD (11 dígitos)")
+
     if (conflictWarning) return toast.error("Não é possível criar: há conflito de horário")
 
     setIsSaving(true)
@@ -350,7 +353,7 @@ export default function AgendamentosPage() {
           .from("customers")
           .insert({
             name: newApt.clientName,
-            phone: newApt.clientPhone,
+            phone: cleanPhone(newApt.clientPhone),
             establishment_id: establishmentId,
           })
           .select()
@@ -445,7 +448,7 @@ export default function AgendamentosPage() {
       const searchLower = searchQuery.toLowerCase()
       const matchesSearch =
         apt.customer_name.toLowerCase().includes(searchLower) ||
-        apt.customer_phone.includes(searchQuery) ||
+        (cleanPhone(searchQuery) !== "" && apt.customer_phone.includes(cleanPhone(searchQuery))) ||
         apt.professional_name.toLowerCase().includes(searchLower) ||
         apt.service_name.toLowerCase().includes(searchLower)
       return matchesDate && matchesStatus && matchesSearch
@@ -686,7 +689,7 @@ export default function AgendamentosPage() {
                 <SelectTrigger><SelectValue placeholder="Selecione..." /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="new_client_placeholder">-- Novo Cliente --</SelectItem>
-                  {customers.map((c) => (<SelectItem key={c.id} value={c.id}>{c.name} - {c.phone}</SelectItem>))}
+                  {customers.map((c) => (<SelectItem key={c.id} value={c.id}>{c.name} - {formatPhone(c.phone)}</SelectItem>))}
                 </SelectContent>
               </Select>
             </div>
@@ -699,7 +702,7 @@ export default function AgendamentosPage() {
                 </div>
                 <div className="grid gap-2">
                   <Label>Telefone</Label>
-                  <Input type="tel" value={newApt.clientPhone} onChange={(e) => setNewApt({ ...newApt, clientPhone: e.target.value })} placeholder="(00) 00000-0000" />
+                  <Input type="tel" value={newApt.clientPhone} onChange={(e) => setNewApt({ ...newApt, clientPhone: formatPhone(e.target.value) })} placeholder="(00) 00000-0000" />
                 </div>
               </div>
             )}

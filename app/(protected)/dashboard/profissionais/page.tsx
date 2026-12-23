@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { Plus, Edit2, Trash2, Search, Ban, Phone, Loader2, User, Check } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { cleanPhone, formatPhone, isValidPhone } from "@/lib/phone-utils";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -102,6 +103,7 @@ export default function ProfessionalsPage() {
 
   const handleSave = async () => {
     if (!formData.name) return toast.error("O nome do profissional é obrigatório");
+    if (formData.phone && !isValidPhone(formData.phone)) return toast.error("Informe um celular com DDD (11 dígitos)");
     if (!establishmentId) return toast.error("Erro: Estabelecimento não identificado");
 
     setIsSaving(true);
@@ -112,7 +114,7 @@ export default function ProfessionalsPage() {
           .from("professionals")
           .update({
             name: formData.name,
-            phone: formData.phone || null,
+            phone: cleanPhone(formData.phone) || null,
           })
           .eq("id", editingProfessional.id);
 
@@ -124,7 +126,7 @@ export default function ProfessionalsPage() {
           .from("professionals")
           .insert({
             name: formData.name,
-            phone: formData.phone || null,
+            phone: cleanPhone(formData.phone) || null,
             is_active: true,
             establishment_id: establishmentId,
           });
@@ -199,7 +201,7 @@ export default function ProfessionalsPage() {
     setEditingProfessional(professional);
     setFormData({
       name: professional.name,
-      phone: professional.phone || "",
+      phone: formatPhone(professional.phone || ""),
     });
     setIsDialogOpen(true);
   };
@@ -229,7 +231,7 @@ export default function ProfessionalsPage() {
 
   const filteredProfessionals = professionals.filter((professional) =>
     professional.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (professional.phone?.toLowerCase() || "").includes(searchQuery.toLowerCase())
+    (cleanPhone(searchQuery) !== "" && (professional.phone || "").includes(cleanPhone(searchQuery)))
   );
 
   const activeProfessionals = filteredProfessionals.filter(p => p.is_active);
@@ -307,7 +309,7 @@ export default function ProfessionalsPage() {
                           {professional.phone && (
                             <div className="flex items-center gap-1.5 text-sm text-muted-foreground mt-1">
                               <Phone className="h-3.5 w-3.5" />
-                              <span>{professional.phone}</span>
+                              <span>{formatPhone(professional.phone)}</span>
                             </div>
                           )}
                         </div>
@@ -391,7 +393,7 @@ export default function ProfessionalsPage() {
                           {professional.phone && (
                             <div className="flex items-center gap-1.5 text-sm text-muted-foreground mt-1">
                               <Phone className="h-3.5 w-3.5" />
-                              <span>{professional.phone}</span>
+                              <span>{formatPhone(professional.phone)}</span>
                             </div>
                           )}
                         </div>
@@ -471,7 +473,7 @@ export default function ProfessionalsPage() {
                   id="phone"
                   type="tel"
                   value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, phone: formatPhone(e.target.value) })}
                   placeholder="(67) 99999-9999"
                   className="pl-9"
                 />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import { Clock, Save, Loader2, Calendar, AlertCircle } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
@@ -380,9 +381,9 @@ export default function HorariosPage() {
                     Adicione profissionais para configurar seus horários.
                   </p>
                   <Button variant="link" className="mt-4" asChild>
-                    <a href="/dashboard/profissionais">
+                    <Link href="/dashboard/profissionais">
                       Ir para Profissionais
-                    </a>
+                    </Link>
                   </Button>
                 </CardContent>
               </Card>
