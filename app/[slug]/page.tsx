@@ -57,7 +57,6 @@ type Service = {
 type Professional = {
   id: string
   name: string
-  phone: string | null
 }
 
 type Schedule = {
@@ -70,13 +69,14 @@ type Schedule = {
   break_end: string | null
 }
 
-type Appointment = {
-  id: string
+type BusySlot = {
   professional_id: string
   start_time: string
   duration_minutes: number
-  status?: string
 }
+
+// Código do Postgres para horário já ocupado (appointments_no_overlap)
+const SLOT_TAKEN = "23P01"
 
 type BookingStep = "service" | "professional" | "datetime" | "info" | "confirm" | "success"
 
@@ -90,7 +90,7 @@ export default function PublicBookingPage() {
   const [services, setServices] = useState<Service[]>([])
   const [professionals, setProfessionals] = useState<Professional[]>([])
   const [schedules, setSchedules] = useState<Schedule[]>([])
-  const [appointments, setAppointments] = useState<Appointment[]>([])
+  const [busySlots, setBusySlots] = useState<BusySlot[]>([])
 
   // UI States
   const [loading, setLoading] = useState(true)
@@ -111,6 +111,15 @@ export default function PublicBookingPage() {
   })
 
   // --- FETCH DATA ---
+  const fetchBusySlots = useCallback(async (establishmentId: string) => {
+    const { data, error } = await supabase.rpc("get_busy_slots", {
+      p_establishment_id: establishmentId
+    })
+
+    if (error) throw error
+    setBusySlots(data || [])
+  }, [supabase])
+
   const fetchData = useCallback(async () => {
     try {
       setLoading(true)
@@ -130,7 +139,7 @@ export default function PublicBookingPage() {
       setEstablishment(estData)
 
       // Busca dados do estabelecimento
-      const [servRes, profRes, schedRes, aptRes] = await Promise.all([
+      const [servRes, profRes, schedRes] = await Promise.all([
         supabase
           .from("services")
           .select("*")
@@ -139,7 +148,7 @@ export default function PublicBookingPage() {
           .order("name"),
         supabase
           .from("professionals")
-          .select("*")
+          .select("id, name")
           .eq("establishment_id", estData.id)
           .eq("is_active", true)
           .order("name"),
@@ -148,23 +157,16 @@ export default function PublicBookingPage() {
           .select("*")
           .eq("establishment_id", estData.id)
           .is("professional_id", null),
-        supabase
-          .from("appointments")
-          .select("id, professional_id, start_time, duration_minutes")
-          .eq("establishment_id", estData.id)
-          .neq("status", "cancelled")
-          .gte("start_time", new Date().toISOString())
+        fetchBusySlots(estData.id)
       ])
 
       if (servRes.error) throw servRes.error
       if (profRes.error) throw profRes.error
       if (schedRes.error) throw schedRes.error
-      if (aptRes.error) throw aptRes.error
 
       setServices(servRes.data || [])
       setProfessionals(profRes.data || [])
       setSchedules(schedRes.data || [])
-      setAppointments(aptRes.data || [])
 
     } catch (error) {
       console.error("Erro ao carregar dados:", error)
@@ -172,7 +174,7 @@ export default function PublicBookingPage() {
     } finally {
       setLoading(false)
     }
-  }, [slug, supabase])
+  }, [slug, supabase, fetchBusySlots])
 
   useEffect(() => {
     fetchData()
@@ -181,7 +183,7 @@ export default function PublicBookingPage() {
   // --- DISPONIBILIDADE DE HORÁRIOS ---
   const checkTimeConflict = useCallback((professionalId: string, startTime: Date, durationMinutes: number) => {
     const endTime = addMinutes(startTime, durationMinutes)
-    const conflictingAppointment = appointments.some(apt => {
+    const conflictingAppointment = busySlots.some(apt => {
       if (apt.professional_id !== professionalId) return false
 
       const aptStart = parseISO(apt.start_time)
@@ -199,7 +201,7 @@ export default function PublicBookingPage() {
     })
 
     return conflictingAppointment
-  }, [appointments])
+  }, [busySlots])
 
   const getAvailableSlots = useCallback(() => {
     if (selectedServices.length === 0 || !selectedProfessional || !selectedDate) return []
@@ -272,60 +274,30 @@ export default function PublicBookingPage() {
     setSubmitting(true)
 
     try {
-      // Verifica/cria cliente
-      const { data: existingCustomer } = await supabase
-        .from("customers")
-        .select("id")
-        .eq("establishment_id", establishment.id)
-        .eq("phone", cleanPhone(clientInfo.phone))
-        .single()
+      const { error } = await supabase.rpc("create_public_booking", {
+        p_establishment_id: establishment.id,
+        p_professional_id: selectedProfessional.id,
+        p_service_ids: selectedServices.map(service => service.id),
+        p_start_time: `${format(selectedDate, "yyyy-MM-dd")}T${selectedTime}:00`,
+        p_customer_name: clientInfo.name,
+        p_customer_phone: cleanPhone(clientInfo.phone),
+        p_customer_email: clientInfo.email || null,
+        p_notes: clientInfo.notes || null
+      })
 
-      let customerId = existingCustomer?.id
+      if (error) {
+        console.error("Erro ao criar agendamento:", error)
 
-      if (!customerId) {
-        const { data: newCustomer, error: custError } = await supabase
-          .from("customers")
-          .insert({
-            establishment_id: establishment.id,
-            name: clientInfo.name,
-            phone: cleanPhone(clientInfo.phone),
-            email: clientInfo.email || null
-          })
-          .select("id")
-          .single()
+        // Mensagens escritas em create_public_booking
+        const isBookingError = error.code === "P0001" || error.code === SLOT_TAKEN
+        toast.error(isBookingError ? error.message : "Erro ao criar agendamento. Tente novamente.")
 
-        if (custError) throw custError
-        customerId = newCustomer.id
-      }
-
-      // Cria agendamentos para cada serviço
-      const dateStr = format(selectedDate, "yyyy-MM-dd")
-      let currentStartTime = selectedTime
-
-      for (const service of selectedServices) {
-        const startDateTime = `${dateStr}T${currentStartTime}:00`
-
-        const { error: aptError } = await supabase
-          .from("appointments")
-          .insert({
-            establishment_id: establishment.id,
-            customer_id: customerId,
-            professional_id: selectedProfessional.id,
-            service_id: service.id,
-            start_time: startDateTime,
-            duration_minutes: service.duration_minutes,
-            status: "confirmed",
-            notes: clientInfo.notes || null
-          })
-
-        if (aptError) throw aptError
-
-        // Calcula o próximo horário de início
-        const [hour, min] = currentStartTime.split(":").map(Number)
-        const nextMinutes = hour * 60 + min + service.duration_minutes
-        const nextHour = Math.floor(nextMinutes / 60)
-        const nextMin = nextMinutes % 60
-        currentStartTime = `${nextHour.toString().padStart(2, '0')}:${nextMin.toString().padStart(2, '0')}`
+        if (error.code === SLOT_TAKEN) {
+          setSelectedTime("")
+          setCurrentStep("datetime")
+          await fetchBusySlots(establishment.id)
+        }
+        return
       }
 
       setCurrentStep("success")
@@ -664,12 +636,6 @@ export default function PublicBookingPage() {
                     </Avatar>
                     <div className="flex-1">
                       <h4 className="font-medium">{professional.name}</h4>
-                      {/* {professional.phone && (
-                        <p className="text-sm text-muted-foreground flex items-center gap-1">
-                          <Phone className="h-3 w-3" />
-                          {professional.phone}
-                        </p>
-                      )} */}
                     </div>
                     <ChevronRight className="h-5 w-5 text-muted-foreground" />
                   </div>

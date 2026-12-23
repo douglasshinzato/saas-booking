@@ -378,6 +378,7 @@ export default function AgendamentosPage() {
           notes: newApt.notes || null,
         })
 
+        if (error?.code === "23P01") throw new Error("Este profissional já tem agendamento neste horário")
         if (error) throw error
         currentStartTime = addMinutes(currentStartTime, service.duration_minutes)
       }
