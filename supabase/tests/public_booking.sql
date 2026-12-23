@@ -101,5 +101,26 @@ set local role anon;
 do $$ begin perform pg_temp.book('10:30', null, '65999990002'); end $$;
 reset role;
 
+-- Limite de 10 serviços futuros por telefone
+set local role anon;
+do $$
+begin
+  for i in 1..5 loop
+    perform pg_temp.book(make_interval(days => i, hours => 14), (select array[corte, barba] from ctx), '65999990003');
+  end loop;
+  perform pg_temp.expect_error($c$select pg_temp.book('6 days 14 hours', null, '65999990003')$c$, 'limite de agendamentos');
+  -- Outro telefone não é afetado
+  perform pg_temp.book('6 days 14 hours', null, '65999990004');
+end $$;
+reset role;
+
+-- Cancelar libera espaço no limite
+update public.appointments set status = 'cancelled'
+where id = (select a.id from public.appointments a join public.customers c on c.id = a.customer_id
+            where c.phone = '65999990003' limit 1);
+set local role anon;
+do $$ begin perform pg_temp.book('7 days 14 hours', null, '65999990003'); end $$;
+reset role;
+
 rollback;
 \echo 'OK: reserva pública'
