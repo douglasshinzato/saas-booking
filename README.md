@@ -108,25 +108,21 @@ http://localhost:3000
 	- `/dashboard/horarios`
 	- `/dashboard/configuracoes`
 
-## Observações de Banco de Dados
+## Banco de Dados
 
-Pelo código atual, a aplicação espera tabelas no Supabase com entidades como:
+O schema fica em `supabase/migrations`:
 
-- `profiles`
-- `establishments`
-- `services`
-- `professionals`
-- `customers`
-- `appointments`
-- `schedules`
+- `20261223000000_baseline.sql`: tabelas, funções e políticas que já existiam no projeto remoto. Não execute este arquivo nele.
+- Demais arquivos: mudanças feitas depois.
 
-Também é recomendado configurar Row Level Security (RLS) e políticas por estabelecimento.
+Para criar um banco local com Docker e rodar o teste da reserva pública:
 
-## Próximos Passos Recomendados
+```bash
+npx supabase db start
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/public_booking.sql
+```
 
-- Definir e versionar schema SQL/migrations.
-- Configurar CI para lint e build.
-- Adicionar testes (unitários e de integração) para fluxos críticos de booking.
+Visitantes sem login reservam pela função `create_public_booking`, que valida os dados e grava tudo em uma transação. A restrição `appointments_no_overlap` impede dois agendamentos do mesmo profissional no mesmo horário.
 
 ## Licença
 
